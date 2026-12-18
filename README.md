@@ -17,16 +17,22 @@ When you apply to many internships, details end up scattered across emails, spre
 - **Validation and error handling** on both client and server, with clear messages.
 - **Data isolation**: every query is scoped to the logged-in user, so nobody can read or edit someone else's applications.
 
-## Tech stack
+## Screenshots
+
+![Dashboard](docs/dashboard.png)
+
+![Add application form](docs/form.png)
+
+## Technologies used
 
 | Layer | Technology |
 |-------|------------|
-| Database | MongoDB with Mongoose |
+| Database | MongoDB (Atlas) with Mongoose |
 | Backend | Node.js, Express, express-validator, JWT, bcryptjs, helmet, cors, morgan |
 | Frontend | React 19 (Vite), React Router, Axios, plain CSS |
-| Testing | Jest and Supertest (with mongodb-memory-server) |
+| Testing | Jest and Supertest |
 
-## Architecture
+## Application architecture
 
 ```
 internship-tracker/
@@ -48,7 +54,7 @@ internship-tracker/
         └── components/             # ApplicationCard, ApplicationForm
 ```
 
-**Request flow:** React component → Axios (adds JWT) → Express route → validation middleware → auth middleware → controller → Mongoose → MongoDB. Errors fall through to a central error handler that returns consistent JSON.
+**Request flow:** React component, then Axios (adds the JWT), then an Express route, then validation middleware, then auth middleware, then the controller, then Mongoose and MongoDB. Errors fall through to a central error handler that returns consistent JSON.
 
 ### API reference
 
@@ -68,10 +74,10 @@ All `/api/applications` routes require `Authorization: Bearer <token>`.
 
 ## Setup and installation
 
-**Prerequisites:** Node.js 18+ and a MongoDB instance (local install or a free MongoDB Atlas cluster).
+**Prerequisites:** Node.js 20.19 or newer, Git, and a MongoDB database (a free MongoDB Atlas cluster works well).
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/muneebkhan1403-blip/internship-tracker.git
 cd internship-tracker
 
 # Backend
@@ -88,11 +94,13 @@ npm install
 
 ```
 PORT=5000
-MONGODB_URI=mongodb://127.0.0.1:27017/internship-tracker
+MONGODB_URI=<your MongoDB connection string, ending in /internship-tracker>
 JWT_SECRET=<a long random string>
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
 ```
+
+If you use MongoDB Atlas, add your IP address under Network Access so the server can connect.
 
 ## Running the application
 
@@ -100,62 +108,66 @@ Use two terminals.
 
 ```bash
 # Terminal 1: API on http://localhost:5000
-cd server && npm run dev
+cd server
+npm run dev
 
 # Terminal 2: React app on http://localhost:5173
-cd client && npm run dev
+cd client
+npm run dev
 ```
 
-Open http://localhost:5173, create an account and add your first application. The Vite dev server proxies `/api` to the backend.
+Open http://localhost:5173, create an account and add your first application. The Vite dev server proxies `/api` to the backend. Opening http://localhost:5000 in a browser shows "Route not found", which is expected: that port is the API only.
 
 ## Running the tests
 
-```bash
+The tests need a MongoDB database. Use a **separate test database** (the tests wipe it when they finish).
+
+PowerShell:
+
+```powershell
 cd server
+$env:MONGODB_URI_TEST="mongodb+srv://USER:PASSWORD@YOUR-CLUSTER.mongodb.net/internship-tracker-test"
 npm test
 ```
 
-The tests use `mongodb-memory-server`, which downloads a MongoDB binary the first time it runs (needs internet). To use an existing database instead:
+macOS / Linux:
 
 ```bash
-MONGODB_URI_TEST=mongodb://127.0.0.1:27017/internship-tracker-test npm test
+cd server
+MONGODB_URI_TEST="mongodb://127.0.0.1:27017/internship-tracker-test" npm test
 ```
 
-The test database is dropped at the end of the run, so use a throwaway database name.
-
-**What is covered:** registration (including password hashing), duplicate emails, validation errors, login success/failure, protected routes, creating/listing/updating/deleting applications, filters and search, stats, per-user data isolation, malformed ids and unknown routes.
-
-## Screenshots
-
-> TODO: add screenshots or a short demo link here (login page, dashboard, add/edit modal).
->
-> `![Dashboard](docs/dashboard.png)`
+**Covered (19 tests):** registration (including password hashing), duplicate emails, validation errors, login success and failure, protected routes, creating, listing, updating and deleting applications, filters and search, stats, per-user data isolation, invalid status on update, malformed ids and unknown routes.
 
 ## AI development experience: Code0
 
-> TODO (write this yourself after using Code0): a short paragraph on how you used the Code0 VS Code extension during this project, what it was good at, where it was wrong or needed correction, and how you checked its output.
+I used the Code0 VS Code extension (with GitHub Copilot CLI) to understand, review and extend the project. The initial project scaffold was generated with another AI assistant. I then set it up, ran it, debugged it, tested it against a real MongoDB Atlas database, and used Code0 for the activities below. Where Code0's answers were incomplete, I checked them against the code and by running the app and the tests.
 
 ### Code0 tasks
 
-> Fill in 3 to 5 real activities. Keep each one honest and specific. Suggested format:
+**1. Understanding the auth middleware**
+- *What I asked Code0:* To explain server/src/middleware/auth.js line by line.
+- *How it helped:* It walked through the JWT flow: reading the Bearer token, verifying it, loading the user, and attaching it to req.user.
+- *What I verified myself:* I compared the explanation with the code. I noticed the catch block returns 401 for every error, including database errors, which is a small design limitation.
+- *Outcome:* I can explain how protected routes work.
 
-**1. TODO: task name (e.g. "Debugging the status filter")**
-- *What I asked Code0:*
-- *How it helped:*
-- *What I verified myself:* (tests I ran, manual checks, docs I read)
-- *Outcome:*
+**2. Debugging "next is not a function" on registration**
+- *What I asked Code0:* Why this error appears in a Mongoose pre('save') hook written as async function (next).
+- *How it helped:* It explained that async hooks finish through their returned promise instead of a next() callback.
+- *What I verified myself:* I hit the error in the browser when registering, removed the next parameter in User.js, and registration worked. The API tests also passed afterward.
+- *Outcome:* Registration and login work.
 
-**2. TODO**
-- *What I asked Code0:*
-- *How it helped:*
-- *What I verified myself:*
-- *Outcome:*
+**3. Security review of the applications controller**
+- *What I asked Code0:* To review applicationController.js for bugs or security problems.
+- *How it helped:* It confirmed queries are scoped to the logged-in user, fields are whitelisted and search input is regex-escaped. It flagged that the list endpoint has no pagination.
+- *What I verified myself:* I compared each point with the code. The tests for per-user data isolation pass.
+- *Outcome:* No security bugs found. Pagination is listed under known limitations.
 
-**3. TODO**
-- *What I asked Code0:*
-- *How it helped:*
-- *What I verified myself:*
-- *Outcome:*
+**4. Adding a regression test**
+- *What I asked Code0:* To add a test that updating an application with an invalid status returns 400 and leaves the record unchanged. It first suggested a pagination test, but pagination does not exist yet, so I asked for a test that fits the current API.
+- *How it helped:* It planned and added the test to api.test.js.
+- *What I verified myself:* Code0's own test run timed out because it had no test database configured. I ran the full suite myself against my test database and all 19 tests passed.
+- *Outcome:* Test count went from 18 to 19, all passing.
 
 ## Design decisions
 
@@ -170,8 +182,9 @@ The test database is dropped at the end of the run, so use a throwaway database 
 
 - JWT is kept in `localStorage`, which is exposed if the site has an XSS bug. A production app might use httpOnly cookies and refresh tokens.
 - No pagination: the list endpoint returns all of a user's applications.
+- The auth middleware returns 401 for every error, including database failures.
 - No password reset or email verification.
 - Follow-up reminders are visual only; no email or push notifications.
-- Frontend has no automated tests; only the API is covered by tests.
+- The frontend has no automated tests; only the API is covered by tests.
 - No rate limiting on the auth endpoints.
 - Dates are handled in UTC, so a date can appear shifted by a day in some time zones.
