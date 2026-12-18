@@ -161,6 +161,23 @@ describe('Applications', () => {
     expect(res.body.application.company).toBe('Frigga Cloud'); // unchanged
   });
 
+  test('rejects an invalid status update without changing the application', async () => {
+    const token = await authedUser();
+    const { body } = await create(token);
+    const id = body.application._id;
+
+    const res = await request(app)
+      .put(`/api/applications/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ status: 'Hired' });
+    expect(res.status).toBe(400);
+
+    const unchanged = await request(app)
+      .get(`/api/applications/${id}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(unchanged.body.application.status).toBe('Applied');
+  });
+
   test('cannot read, update or delete another user\'s application', async () => {
     const tokenA = await authedUser();
     const tokenB = await authedUser({ email: 'other@example.com' });
